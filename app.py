@@ -33,6 +33,7 @@ from pipeline.narratives import (
 from pipeline.paper_export import render_paper_export_tab
 from pipeline.preprocessing import render_preprocessing_tab
 from pipeline.styles import inject_custom_css, render_callout, render_hero
+from pipeline.tutor import open_tutor_dialog, render_tab_guide_bar, render_workflow_stepper, show_live_tutor_dialog
 
 
 def _clear_analysis_state() -> None:
@@ -44,6 +45,8 @@ def _clear_analysis_state() -> None:
         "modeling_results",
         "prepared_data",
         "companion_regression",
+        "_clust_eval_cache",
+        "_modeling_cache_key",
     ):
         st.session_state.pop(key, None)
 
@@ -183,6 +186,14 @@ def main() -> None:
     # --- SIDEBAR: DYNAMIC DATASET SELECTION & PERSISTENCE ---
     with st.sidebar:
         st.title("Konfigurasi Pipeline")
+        st.button(
+            "🎓 Buka Live Tutor Pop-Up",
+            type="secondary",
+            width="stretch",
+            help="Tampilkan jendela pop-up panduan langkah demi langkah",
+            key="btn_open_live_tutor_side",
+            on_click=open_tutor_dialog,
+        )
         st.subheader("1. Manajemen Dataset")
 
         source_mode = st.radio(
@@ -390,18 +401,44 @@ def main() -> None:
         task_label=hero_status,
     )
 
+    render_workflow_stepper(
+        has_data=True,
+        has_eda=st.session_state.get("eda_summary") is not None,
+        has_prep=current_prep is not None and current_prep.dataset_key == active_dataset_key,
+        has_cluster=st.session_state.get("clustering_results") is not None,
+        has_model=st.session_state.get("modeling_results") is not None,
+    )
+
+    # Auto-open Live Tutor pop-up on first visit; stays open across Next/Prev clicks until dismissed
+    if "tutor_open" not in st.session_state:
+        st.session_state["tutor_open"] = True
+
+    if st.session_state.get("tutor_open", False):
+        show_live_tutor_dialog()
+
     tab0, tab1, tab2, tab3, tab4, tab5 = st.tabs(
         [
-            "📖 Narasi & Katalog",
-            "🔍 EDA & Uji Statistik",
-            "⚙️ Preprocessing & Leakage",
-            "🧩 Clustering",
-            "🎯 Modeling & Evaluasi",
-            "📄 Paper & Export",
+            "1️⃣ Narasi & Katalog",
+            "2️⃣ EDA & Uji Statistik",
+            "3️⃣ Preprocessing & Leakage",
+            "4️⃣ Clustering",
+            "5️⃣ Modeling & Evaluasi",
+            "6️⃣ Paper & Export",
         ]
     )
 
     with tab0:
+        render_tab_guide_bar(
+            tab_title="Tahap 1 — Narasi & Katalog Dataset",
+            summary_text="Pahami cerita dataset, status keaslian data, tautan Kaggle resmi, dan cek kesiapan 11 poin paper.",
+            checklist_items=[
+                "Baca kartu Watermark Narasi untuk mengetahui konteks domain & target kandidat.",
+                "Klik tombol <strong>Buka Sumber Dataset</strong> bila ingin mengecek repositori Kaggle asli.",
+                "Opsional: edit dan simpan narasi permanen bila Anda menambahkan dataset baru.",
+            ],
+            next_step_text="Lanjut ke Tab 2 (EDA & Uji Statistik)",
+            popover_key=f"pop_tab0_{active_dataset_key}",
+        )
         _render_overview_tab(
             entries=entries,
             active_entry=active_entry,
@@ -412,6 +449,17 @@ def main() -> None:
         )
 
     with tab1:
+        render_tab_guide_bar(
+            tab_title="Tahap 2 — EDA & Uji Statistik",
+            summary_text="Periksa kualitas data, statistik deskriptif (Mean, SD, Skewness, Modus), grafik bivariat, serta p-value uji hipotesis.",
+            checklist_items=[
+                "Cek Missing Value & Duplikat pada sub-tab 1.",
+                "Catat Skewness & Modus pada sub-tab 2 untuk tabel deskriptif paper.",
+                "Buka sub-tab 4 untuk melihat uji Chi-Square / Mann-Whitney dan Heatmap Korelasi.",
+            ],
+            next_step_text="Lanjut ke Tab 3 (Preprocessing & Leakage)",
+            popover_key=f"pop_tab1_{active_dataset_key}",
+        )
         render_eda_tab(
             df=df,
             profile=profile,
@@ -420,6 +468,17 @@ def main() -> None:
         )
 
     with tab2:
+        render_tab_guide_bar(
+            tab_title="Tahap 3 — Preprocessing & Pencegahan Leakage",
+            summary_text="Pilih target klasifikasi/regresi, cek rasio kelas seimbang, dan drop fitur yang membocorkan target.",
+            checklist_items=[
+                "Untuk Students Performance skenario Pre-Exam, pastikan <code>reading score</code> &amp; <code>writing score</code> masuk daftar DROP.",
+                "Gunakan <strong>One-Hot Encoding</strong> sebagai setelan aman untuk model linear dan clustering.",
+                "Opsional: gunakan menu Penggabungan Dataset bila ingin menambah data eksternal.",
+            ],
+            next_step_text="Lanjut ke Tab 4 (Clustering) & Tab 5 (Modeling)",
+            popover_key=f"pop_tab2_{active_dataset_key}",
+        )
         prepared = render_preprocessing_tab(
             df=df,
             profile=profile,
@@ -430,9 +489,31 @@ def main() -> None:
         )
 
     with tab3:
+        render_tab_guide_bar(
+            tab_title="Tahap 4 — Unsupervised Clustering",
+            summary_text="Temukan jumlah klaster optimal (Elbow & Silhouette), lihat profil Z-Score tiap kelompok, dan proyeksi PCA.",
+            checklist_items=[
+                "Bandingkan kurva WCSS dan Silhouette Score untuk memilih nilai K terbaik.",
+                "Amati grafik Z-Score untuk menamai karakteristik masing-masing cluster.",
+                "Cek tabel Cluster vs Target &amp; p-value Chi-Square di bagian bawah.",
+            ],
+            next_step_text="Lanjut ke Tab 5 (Modeling & Evaluasi)",
+            popover_key=f"pop_tab3_{active_dataset_key}",
+        )
         render_clustering_tab(prepared=prepared)
 
     with tab4:
+        render_tab_guide_bar(
+            tab_title="Tahap 5 — Modeling & Evaluasi",
+            summary_text="Bandingkan leaderboard 9 model dalam CV bebas leakage, kurva ROC, fitur paling berpengaruh, dan simulator What-If.",
+            checklist_items=[
+                "Cek kotak <strong>Audit Leakage</strong>: akurasi wajar pra-ujian berkisar 65–75% (&lt;= 80%).",
+                "Gunakan <strong>Permutation Importance</strong> dan <strong>Odds Ratio</strong> untuk menjawab faktor paling berpengaruh.",
+                "Coba isi form <strong>Simulator Prediksi</strong> untuk menguji profil siswa baru.",
+            ],
+            next_step_text="Lanjut ke Tab 6 (Paper & Export)",
+            popover_key=f"pop_tab4_{active_dataset_key}",
+        )
         render_modeling_tab(
             prepared=prepared,
             test_size=test_size,
@@ -444,6 +525,17 @@ def main() -> None:
         )
 
     with tab5:
+        render_tab_guide_bar(
+            tab_title="Tahap 6 — Asisten Paper & Ekspor",
+            summary_text="Salin draf narasi otomatis (ID/EN), kode tabel LaTeX booktabs, atau unduh laporan HTML siap cetak PDF.",
+            checklist_items=[
+                "Periksa Checklist 11 Poin di atas untuk memastikan seluruh eksperimen sudah terekam.",
+                "Pilih bahasa draf narasi (Indonesia atau English) sesuai kebutuhan.",
+                "Unduh laporan <code>.md</code>, <code>.html</code>, atau dataset bersih <code>.csv</code>.",
+            ],
+            next_step_text="Selesai — Siap Disusun ke Paper",
+            popover_key=f"pop_tab5_{active_dataset_key}",
+        )
         render_paper_export_tab(
             entry=active_entry,
             profile=profile,

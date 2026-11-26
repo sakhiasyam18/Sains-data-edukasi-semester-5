@@ -324,9 +324,31 @@ class PipelineEndToEndTests(unittest.TestCase):
         at.run()
         self.assertFalse(at.exception, msg=f"Streamlit AppTest (app.py) raised exception: {at.exception}")
 
+        # Verify Live Tutor pop-up opens on initial visit and advances steps cleanly
+        self.assertEqual(at.session_state["tutor_step_idx"], 0)
+        at.button(key="tutor_next").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["tutor_step_idx"], 1)
+        at.button(key="tutor_prev").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["tutor_step_idx"], 0)
+        # Close Live Tutor, then switch datasets cleanly without tutor re-opening
+        at.button(key="tutor_done").click().run()
+        self.assertFalse(at.exception)
+        self.assertFalse(at.session_state["tutor_open"])
+
         # Switch dynamically between datasets in the sidebar selectbox
         at.selectbox(key="sidebar_dataset_select").select("builtin::stress").run()
         self.assertFalse(at.exception, msg=f"Switching to builtin::stress failed: {at.exception}")
+        self.assertFalse(at.session_state["tutor_open"])
+
+        # Re-open Live Tutor via top stepper button
+        at.button(key="btn_open_live_tutor_top").click().run()
+        self.assertFalse(at.exception)
+        self.assertTrue(at.session_state["tutor_open"])
+        at.button(key="tutor_done").click().run()
+        self.assertFalse(at.exception)
+
         at.selectbox(key="sidebar_dataset_select").select("builtin::alcohol").run()
         self.assertFalse(at.exception, msg=f"Switching to builtin::alcohol failed: {at.exception}")
 

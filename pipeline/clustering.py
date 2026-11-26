@@ -144,9 +144,23 @@ def render_clustering_tab(prepared: PreparedPipelineData) -> None:
     X_scaled = scaler.fit_transform(X_clust)
 
     algo_short = "K-Means" if algorithm == "K-Means" else "Agglomerative"
-    eval_df, recommended_k = evaluate_clustering_range(
-        X_scaled, k_min=2, k_max=k_max_eval, algorithm=algo_short
+    clust_sig = (
+        prepared.dataset_key,
+        prepared.n_rows_after,
+        tuple(prepared.dropped_cols),
+        prepared.encoding_method,
+        tuple(selected_feats),
+        algo_short,
+        k_max_eval,
     )
+    cached_eval = st.session_state.get("_clust_eval_cache")
+    if cached_eval and cached_eval[0] == clust_sig:
+        eval_df, recommended_k = cached_eval[1], cached_eval[2]
+    else:
+        eval_df, recommended_k = evaluate_clustering_range(
+            X_scaled, k_min=2, k_max=k_max_eval, algorithm=algo_short
+        )
+        st.session_state["_clust_eval_cache"] = (clust_sig, eval_df, recommended_k)
 
     if eval_df.empty:
         st.warning("Data memiliki terlalu sedikit variasi unik untuk membentuk beberapa cluster.")

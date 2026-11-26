@@ -440,22 +440,41 @@ def render_modeling_tab(
         f"Split = `{1 - test_size:.0%} / {test_size:.0%}`"
     )
 
-    with st.spinner("Melatih dan mengevaluasi seluruh model dalam Pipeline bebas data leakage..."):
-        try:
-            results = train_and_evaluate_suite(
-                prepared=prepared,
-                algo_choices=algo_choices,
-                test_size=test_size,
-                cv_folds=cv_folds,
-                scaler_choice=scaler_choice,
-                do_hyperparameter=do_hyperparameter,
-                balanced_weights=balanced_weights,
-            )
-        except Exception as exc:
-            render_callout("Pemodelan Tidak Dapat Dijalankan", str(exc), variant="danger")
-            return
-
-    st.session_state["modeling_results"] = results
+    model_sig = (
+        prepared.dataset_key,
+        prepared.n_rows_after,
+        prepared.task_type,
+        prepared.target_description,
+        tuple(prepared.dropped_cols),
+        prepared.encoding_method,
+        prepared.missing_strategy,
+        prepared.remove_duplicates,
+        tuple(algo_choices),
+        test_size,
+        cv_folds,
+        scaler_choice,
+        do_hyperparameter,
+        balanced_weights,
+    )
+    if st.session_state.get("_modeling_cache_key") == model_sig and "modeling_results" in st.session_state:
+        results = st.session_state["modeling_results"]
+    else:
+        with st.spinner("Melatih dan mengevaluasi seluruh model dalam Pipeline bebas data leakage..."):
+            try:
+                results = train_and_evaluate_suite(
+                    prepared=prepared,
+                    algo_choices=algo_choices,
+                    test_size=test_size,
+                    cv_folds=cv_folds,
+                    scaler_choice=scaler_choice,
+                    do_hyperparameter=do_hyperparameter,
+                    balanced_weights=balanced_weights,
+                )
+            except Exception as exc:
+                render_callout("Pemodelan Tidak Dapat Dijalankan", str(exc), variant="danger")
+                return
+        st.session_state["_modeling_cache_key"] = model_sig
+        st.session_state["modeling_results"] = results
 
     lb = results["leaderboard"]
     best_name = results["best_model_name"]

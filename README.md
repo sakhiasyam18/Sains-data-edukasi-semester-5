@@ -49,7 +49,8 @@ Pastikan Python (disarankan Python 3.10+) sudah terpasang, lalu buka terminal pa
 │   ├── clustering.py                   # K-Means & Agglomerative clustering (Elbow, Silhouette, DBI, Z-Score, PCA 2D/3D)
 │   ├── modeling.py                     # 9 model klasifikasi & regresi pendamping dalam Pipeline CV bebas leakage + What-If simulator
 │   ├── paper_export.py                 # Generator draf paper otomatis (ID/EN), tabel LaTeX booktabs, & ekspor HTML/CSV
-│   └── styles.py                       # Tema Light akademik & styling komponen UI
+│   ├── styles.py                       # Tema terang lembut (pastel light), efek hover interaktif, & styling komponen UI
+│   └── tutor.py                        # Live Tutor pop-up 6 langkah, workflow stepper atas, & popover panduan tiap tab
 ├── paper/                              # Seluruh berkas & aset paper ilmiah
 │   ├── paper_ieee_ti_asyam.pdf         # Paper final siap kumpul (PDF A4 2-kolom format Jurnal TI)
 │   ├── paper_ieee_ti_asyam.docx        # Paper versi Microsoft Word (.docx) siap edit
