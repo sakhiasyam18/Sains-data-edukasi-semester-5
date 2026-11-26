@@ -112,6 +112,7 @@ def _render_overview_tab(
         render_callout(
             "Asyam Sakhi Maulana (NIM: 240535600363)",
             "<strong>Program Studi:</strong> S1 Teknik Informatika — Universitas Negeri Malang<br>"
+            "<strong>Email:</strong> <code>asyam.sakhi.2405356@students.um.ac.id</code><br>"
             "<strong>Fokus Riset:</strong> Dashboard Sains Data Edukasi &amp; Pipeline CRISP-DM Bebas Data Leakage",
             variant="info",
         )
@@ -330,6 +331,7 @@ def main() -> None:
         st.divider()
         st.caption("**Asyam Sakhi Maulana** (240535600363)")
         st.caption("S1 Teknik Informatika — Universitas Negeri Malang")
+        st.caption("`asyam.sakhi.2405356@students.um.ac.id`")
         if active_entry is not None and active_entry.source_url:
             st.link_button("Sumber Dataset Aktif", active_entry.source_url, width="stretch")
 
@@ -450,5 +452,32 @@ def main() -> None:
         )
 
 
+def _is_running_in_streamlit() -> bool:
+    """Detect whether app.py is executing inside a Streamlit runtime or AppTest context."""
+    try:
+        from streamlit.runtime.scriptrunner_utils.script_run_context import get_script_run_ctx
+
+        if get_script_run_ctx() is not None:
+            return True
+    except Exception:
+        pass
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+
+        if get_script_run_ctx() is not None:
+            return True
+    except Exception:
+        pass
+    return False
+
+
 if __name__ == "__main__":
-    main()
+    if _is_running_in_streamlit():
+        main()
+    else:
+        import subprocess
+        import sys
+
+        raise SystemExit(
+            subprocess.call([sys.executable, "-m", "streamlit", "run", str(Path(__file__).resolve()), *sys.argv[1:]])
+        )

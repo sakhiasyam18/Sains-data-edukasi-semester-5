@@ -1,8 +1,27 @@
+# Python caches & virtual environments
 __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
 .venv/
 venv/
+env/
+
+# Secrets & environment config
+.env
+.env.*
+.streamlit/secrets.toml
+*.pem
+*.key
+
+# Office / Word temporary lock files & archives
+~$*
+*.tmp
+*.log
+*.zip
+
+# IDE & OS metadata
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db

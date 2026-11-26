@@ -330,6 +330,28 @@ class PipelineEndToEndTests(unittest.TestCase):
         at.selectbox(key="sidebar_dataset_select").select("builtin::alcohol").run()
         self.assertFalse(at.exception, msg=f"Switching to builtin::alcohol failed: {at.exception}")
 
+    def test_submission_artifacts_and_bare_launcher_guard(self) -> None:
+        import app as app_module
+
+        # Bare python import should report not inside Streamlit runtime
+        self.assertFalse(app_module._is_running_in_streamlit())
+
+        root_dir = Path(__file__).resolve().parent.parent
+        required_files = [
+            "app.py",
+            "README.md",
+            "requirements.txt",
+            "run_app.bat",
+            "data/raw/StudentsPerformance.csv",
+            "paper/paper_ieee_ti_asyam.docx",
+            "paper/paper_ieee_ti_asyam.pdf",
+            "paper/paper_ieee_ti_asyam.md",
+            "paper/paper_ieee_ti_asyam.html",
+            "paper/tables_booktabs.tex",
+        ]
+        for rel in required_files:
+            self.assertTrue((root_dir / rel).is_file(), msg=f"Missing required submission file: {rel}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@
 
 **Asyam Sakhi Maulana**  
 *Program Studi S1 Teknik Informatika, Universitas Negeri Malang*  
-NIM: `240535600363` | Email: `[email_korespondensi@um.ac.id]` (penulis korespondensi)
+NIM: `240535600363` | Email: `asyam.sakhi.2405356@students.um.ac.id` (penulis korespondensi)
 
 ---
 
