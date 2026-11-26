@@ -316,9 +316,12 @@ def train_and_evaluate_suite(
             r2_val = float(r2_score(y_test, y_pred_test))
             rmse_val = float(root_mean_squared_error(y_test, y_pred_test))
             mae_val = float(mean_absolute_error(y_test, y_pred_test))
-            try:
-                mape_val = float(mean_absolute_percentage_error(y_test, y_pred_test)) * 100
-            except Exception:
+            y_true_arr = np.asarray(y_test, dtype=float)
+            y_pred_arr = np.asarray(y_pred_test, dtype=float)
+            nonzero_mask = np.abs(y_true_arr) > 1e-8
+            if nonzero_mask.any():
+                mape_val = float(mean_absolute_percentage_error(y_true_arr[nonzero_mask], y_pred_arr[nonzero_mask])) * 100
+            else:
                 mape_val = np.nan
 
             row = {

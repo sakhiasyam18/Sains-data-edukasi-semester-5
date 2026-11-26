@@ -37,16 +37,19 @@ from pipeline.preprocessing import prepare_data_bundle
 class PipelineEndToEndTests(unittest.TestCase):
     """Test core logic across built-in, local, and newly saved arbitrary datasets."""
 
-    def test_discover_datasets_deduplicates_identical_xls(self) -> None:
+    def test_discover_datasets_and_source_links(self) -> None:
         entries = discover_datasets()
         names = [e.name for e in entries]
-        self.assertIn("Students Performance (Kaggle)", names)
+        self.assertIn("Students Performance in Exams (Kaggle)", names)
         self.assertIn("Student Alcohol Consumption (UCI - Simulated)", names)
         self.assertIn("Student Stress Factors (Kaggle - Simulated)", names)
-        # StudentsPerformance.xls is byte-identical to StudentsPerformance.csv -> should be deduplicated
-        file_entries = [e for e in entries if e.kind == "file" and e.path and "studentsperformance" in e.path.name.lower()]
-        self.assertEqual(len(file_entries), 1)
-        self.assertEqual(file_entries[0].path.name, "StudentsPerformance.csv")
+
+        sp = next(e for e in entries if e.path and e.path.name == "StudentsPerformance.csv")
+        self.assertEqual(sp.kind, "raw")
+        self.assertEqual(
+            sp.source_url,
+            "https://www.kaggle.com/datasets/spscientist/students-performance-in-exams",
+        )
 
     def test_universal_reader_formats(self) -> None:
         # Semicolon CSV
@@ -55,9 +58,9 @@ class PipelineEndToEndTests(unittest.TestCase):
         self.assertEqual(df_semi.shape, (2, 4))
         self.assertEqual(list(df_semi.columns), ["nim", "study_hours", "gpa", "status"])
 
-        # Disguised .xls containing CSV (like StudentsPerformance.xls)
-        xls_bytes = Path("StudentsPerformance.xls").read_bytes()
-        df_xls = read_tabular_bytes(xls_bytes, "StudentsPerformance.xls")
+        # Disguised .xls containing CSV bytes
+        csv_bytes = Path("data/raw/StudentsPerformance.csv").read_bytes()
+        df_xls = read_tabular_bytes(csv_bytes, "disguised_export.xls")
         self.assertEqual(df_xls.shape, (1000, 8))
 
         # True .xlsx via openpyxl
@@ -212,7 +215,11 @@ class PipelineEndToEndTests(unittest.TestCase):
 
         # 4. Paper Export (Markdown, LaTeX, HTML) & Narrative + Checklist
         narr_sp = get_dataset_narrative(sp_entry, df_sp, prof_sp, "math score")
-        self.assertIn("ORIGINAL REAL-WORLD DATA", narr_sp.provenance_badge)
+        self.assertIn("KAGGLE PUBLIC BENCHMARK", narr_sp.provenance_badge)
+        self.assertEqual(
+            narr_sp.source_url,
+            "https://www.kaggle.com/datasets/spscientist/students-performance-in-exams",
+        )
         checklist = build_paper_checklist_rows(
             narrative=narr_sp,
             profile=prof_sp,
@@ -313,14 +320,11 @@ class PipelineEndToEndTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
 
         root_dir = Path(__file__).resolve().parent.parent
-        for entry_name in ("app.py", "app - Copy.py"):
-            at = AppTest.from_file(str(root_dir / entry_name), default_timeout=45)
-            at.run()
-            self.assertFalse(at.exception, msg=f"Streamlit AppTest ({entry_name}) raised exception: {at.exception}")
-
-        # Switch dynamically between datasets in the sidebar selectbox
         at = AppTest.from_file(str(root_dir / "app.py"), default_timeout=45)
         at.run()
+        self.assertFalse(at.exception, msg=f"Streamlit AppTest (app.py) raised exception: {at.exception}")
+
+        # Switch dynamically between datasets in the sidebar selectbox
         at.selectbox(key="sidebar_dataset_select").select("builtin::stress").run()
         self.assertFalse(at.exception, msg=f"Switching to builtin::stress failed: {at.exception}")
         at.selectbox(key="sidebar_dataset_select").select("builtin::alcohol").run()

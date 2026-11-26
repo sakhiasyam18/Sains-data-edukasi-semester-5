@@ -68,6 +68,7 @@ def _render_overview_tab(
         with st.form(key=f"narr_form_{active_entry.dataset_id}"):
             n_title = st.text_input("Judul Narasi Dataset:", value=narrative.title)
             n_badge = st.text_input("Label Watermark / Provenance:", value=narrative.provenance_badge)
+            n_url = st.text_input("Tautan Sumber Dataset (URL):", value=narrative.source_url)
             n_orig = st.text_input("Status Keaslian Data (Original vs Simulasi):", value=narrative.is_original_real_data)
             n_story = st.text_area("Cerita & Konteks Domain (Ini dataset tentang apa):", value=narrative.domain_story, height=110)
             n_prob = st.text_area("Masalah & Korelasi Awal (Problem-First):", value=narrative.problem_statement, height=90)
@@ -87,6 +88,7 @@ def _render_overview_tab(
                 {
                     "title": n_title,
                     "provenance_badge": n_badge,
+                    "source_url": n_url,
                     "is_original_real_data": n_orig,
                     "domain_story": n_story,
                     "problem_statement": n_prob,
@@ -104,6 +106,22 @@ def _render_overview_tab(
             st.rerun()
 
     st.divider()
+    st.markdown("#### Identitas Peneliti & Sumber Resmi Dashboard")
+    id_c1, id_c2 = st.columns([1.4, 1])
+    with id_c1:
+        render_callout(
+            "Asyam Sakhi Maulana (NIM: 240535600363)",
+            "<strong>Program Studi:</strong> S1 Teknik Informatika — Universitas Negeri Malang<br>"
+            "<strong>Fokus Riset:</strong> Dashboard Sains Data Edukasi &amp; Pipeline CRISP-DM Bebas Data Leakage",
+            variant="info",
+        )
+    with id_c2:
+        if narrative.source_url:
+            st.markdown("**Tautan Resmi Sumber Dataset Aktif:**")
+            st.link_button("Buka Sumber Dataset (Kaggle / Repositori)", narrative.source_url, width="stretch")
+            st.caption(f"URL: `{narrative.source_url}`")
+
+    st.divider()
     st.markdown("#### Checklist Kesiapan Paper (Mengikuti Alur CRISP-DM)")
     checklist_df = build_paper_checklist_rows(
         narrative=narrative,
@@ -115,24 +133,29 @@ def _render_overview_tab(
     st.dataframe(checklist_df, width="stretch", hide_index=True)
 
     st.divider()
-    st.markdown("#### Katalog Dataset Tersedia (Otomatis Terbarui)")
-    st.caption(
-        "Setiap file `.csv`, `.xlsx`, `.xls`, `.tsv`, `.parquet`, atau `.json` yang diletakkan di folder project/"
-        "`datasets/` atau disimpan dari panel Upload akan langsung muncul di tabel ini."
+    st.markdown("#### Katalog Dataset & Aturan Folder CSV (`data/raw/` vs `data/custom/`)")
+    render_callout(
+        "Aturan Penyimpanan File CSV",
+        "<ul>"
+        "<li><code>data/raw/</code> (mis. <code>StudentsPerformance.csv</code>): <strong>Dataset Utama / Read-Only</strong> — jangan ditimpa agar hasil eksperimen paper tetap konsisten.</li>"
+        "<li><code>data/custom/</code>: <strong>Dataset Tambahan / Upload / Hasil Merge</strong> — boleh ditambah, diedit narasinya, atau dihapus kapan saja dan otomatis muncul di sidebar.</li>"
+        "</ul>",
+        variant="success",
     )
 
     kind_labels = {
-        "saved": "Tersimpan (Koleksi)",
-        "file": "File Lokal (Auto-Scan)",
+        "raw": "Dataset Utama (data/raw)",
+        "saved": "Tersimpan (data/custom)",
+        "file": "File Lokal (Root)",
         "builtin": "Benchmark Simulasi",
     }
     catalog_rows = [
         {
             "Nama Dataset": e.name,
-            "Kategori": kind_labels.get(e.kind, e.kind),
+            "Lokasi / Kategori": kind_labels.get(e.kind, e.kind),
+            "Aturan Edit": e.editable_hint or "-",
             "Sumber": e.source,
             "Target Default": e.default_target or "Auto-Detect",
-            "Deskripsi": e.description,
             "Status": "AKTIF" if e.dataset_id == active_entry.dataset_id else "-",
         }
         for e in entries
@@ -242,6 +265,7 @@ def main() -> None:
                 with st.expander("Simpan Dataset agar Muncul Seterusnya", expanded=True):
                     save_name = st.text_input("Nama Dataset:", value=Path(uploaded_file.name).stem, key=f"save_name_{file_sig}")
                     save_src = st.text_input("Sumber / Sitasi:", value="Custom Dataset", key=f"save_src_{file_sig}")
+                    save_url = st.text_input("URL Sumber (Opsional):", value="", key=f"save_url_{file_sig}")
                     save_desc = st.text_area("Deskripsi Singkat:", value="", height=68, key=f"save_desc_{file_sig}")
                     temp_prof = profile_dataset(df)
                     temp_sugg = suggest_target_config(df, temp_prof)
@@ -253,18 +277,19 @@ def main() -> None:
                         index=target_opts.index(def_t) if def_t in target_opts else 0,
                         key=f"save_tgt_{file_sig}",
                     )
-                    if st.button("Simpan ke Koleksi Dataset", type="primary", width="stretch", key=f"btn_save_{file_sig}"):
+                    if st.button("Simpan ke data/custom/", type="primary", width="stretch", key=f"btn_save_{file_sig}"):
                         saved = save_dataset_to_collection(
                             df=df,
                             display_name=save_name,
                             source=save_src,
                             description=save_desc,
                             default_target=None if save_target == "(Auto-Detect)" else save_target,
+                            source_url=save_url,
                         )
                         st.session_state["active_dataset_id"] = saved.dataset_id
                         st.session_state["sidebar_source_mode"] = "Pilih dari Koleksi / Folder"
                         _clear_analysis_state()
-                        st.success(f"`{saved.name}` disimpan dan siap dipakai selanjutnya!")
+                        st.success(f"`{saved.name}` disimpan di data/custom/ dan siap dipakai selanjutnya!")
                         st.rerun()
 
         st.divider()
@@ -303,8 +328,10 @@ def main() -> None:
         do_hyperparameter = st.checkbox("Aktifkan GridSearchCV Tuning", value=False)
 
         st.divider()
-        st.caption("Data Mining Research Pipeline v3.0")
-        st.caption("Mendukung dataset lokal, unggahan persisten, dan ekspor LaTeX/HTML.")
+        st.caption("**Asyam Sakhi Maulana** (240535600363)")
+        st.caption("S1 Teknik Informatika — Universitas Negeri Malang")
+        if active_entry is not None and active_entry.source_url:
+            st.link_button("Sumber Dataset Aktif", active_entry.source_url, width="stretch")
 
     # --- HANDLE EMPTY UPLOAD STATE ---
     if df is None or active_entry is None:

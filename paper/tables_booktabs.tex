@@ -1,0 +1,118 @@
+% Generated directly from pipeline/paper_export.py (booktabs required)
+
+\begin{table}[htbp]
+\centering
+\caption{Statistik Deskriptif Univariat Skor Ujian (N = 1000)}
+\label{tab:desc_numeric}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Fitur & N & Mean & SD & Median & IQR & Min & Max & Skewness & Kurtosis \\
+\midrule
+math score & 1000 & 66.09 & 15.16 & 66 & 20 & 0 & 100 & -0.2789 & 0.275 \\
+reading score & 1000 & 69.17 & 14.6 & 70 & 20 & 17 & 100 & -0.2591 & -0.0683 \\
+writing score & 1000 & 68.05 & 15.2 & 69 & 21.25 & 10 & 100 & -0.2894 & -0.0334 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Hasil Uji Asosiasi Chi-Square Faktor Demografis terhadap Kelulusan Matematika (math score >= 60)}
+\label{tab:chi_square}
+\begin{tabular}{lrrrrr}
+\toprule
+Fitur Kategorikal & Chi-Square & df & p-value & Cramer's V & Signifikansi \\
+\midrule
+lunch & 71.5 & 1 & 2.767e-17 & 0.2674 & *** (p < 0.001) \\
+race/ethnicity & 28.82 & 4 & 8.514e-06 & 0.1698 & *** (p < 0.001) \\
+test preparation course & 15.75 & 1 & 7.233e-05 & 0.1255 & *** (p < 0.001) \\
+gender & 15.6 & 1 & 7.817e-05 & 0.1249 & *** (p < 0.001) \\
+parental level of education & 13.48 & 5 & 0.0193 & 0.1161 & * (p < 0.05) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Evaluasi Jumlah Cluster K-Means (K = 2..6)}
+\label{tab:clustering_eval}
+\begin{tabular}{lrrrr}
+\toprule
+K & WCSS (Inertia) & Silhouette Score & Davies-Bouldin Index & Calinski-Harabasz \\
+\midrule
+2 & 1.498e+04 & 0.1314 & 2.592 & 134.5 \\
+3 & 1.368e+04 & 0.1188 & 2.421 & 120.8 \\
+4 & 1.294e+04 & 0.1278 & 2.251 & 104.2 \\
+5 & 1.237e+04 & 0.1339 & 2.148 & 93 \\
+6 & 1.094e+04 & 0.224 & 1.76 & 110.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Perbandingan Kinerja Model Klasifikasi Biner Skenario Pre-Exam (Bebas Data Leakage)}
+\label{tab:leaderboard_pre_exam}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Model & Accuracy & Balanced Acc & F1-Score (Macro) & ROC-AUC & PR-AUC & MCC & CV Accuracy & CV F1-Macro \\
+\midrule
+Gradient Boosting & 0.715 & 0.6293 & 0.6364 & 0.6624 & 0.8003 & 0.2975 & 0.6775 & 0.5829 \\
+MLP Neural Net & 0.71 & 0.6296 & 0.6364 & 0.7031 & 0.838 & 0.2908 & 0.6838 & 0.5813 \\
+Logistic Regression & 0.715 & 0.6174 & 0.6225 & 0.6976 & 0.8351 & 0.2862 & 0.7013 & 0.6001 \\
+K-Nearest Neighbors & 0.695 & 0.6145 & 0.6197 & 0.6921 & 0.7938 & 0.2549 & 0.655 & 0.5734 \\
+Gaussian Naive Bayes & 0.655 & 0.6048 & 0.6053 & 0.6651 & 0.8082 & 0.2105 & 0.675 & 0.6272 \\
+HistGradientBoosting & 0.67 & 0.584 & 0.5862 & 0.6379 & 0.7717 & 0.1885 & 0.665 & 0.5762 \\
+SVM & 0.715 & 0.5855 & 0.5742 & 0.6398 & 0.7513 & 0.2669 & 0.7013 & 0.569 \\
+Random Forest & 0.66 & 0.5647 & 0.5636 & 0.6039 & 0.7734 & 0.1501 & 0.6362 & 0.5506 \\
+Decision Tree & 0.62 & 0.559 & 0.5597 & 0.5949 & 0.725 & 0.12 & 0.605 & 0.5377 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Peringkat Permutation Importance Fitur Pre-Exam (Model: Gradient Boosting)}
+\label{tab:perm_importance}
+\begin{tabular}{lrr}
+\toprule
+Fitur & Importance Mean & Importance SD \\
+\midrule
+lunch & 0.0689 & 0.0221 \\
+parental level of education & 0.0317 & 0.0125 \\
+gender & 0.029 & 0.011 \\
+race/ethnicity & 0.0276 & 0.0285 \\
+test preparation course & 0.0188 & 0.0153 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Perbandingan Kinerja Skenario B (Menyertakan Reading \& Writing Score — Audit Kolinearitas/Leakage)}
+\label{tab:leaderboard_leakage}
+\begin{tabular}{lrrrr}
+\toprule
+Model & Accuracy & F1-Score (Macro) & ROC-AUC & Train Acc \\
+\midrule
+Gradient Boosting & 0.905 & 0.8874 & 0.9609 & 0.9375 \\
+Logistic Regression & 0.9 & 0.881 & 0.97 & 0.9025 \\
+Random Forest & 0.88 & 0.8597 & 0.9429 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Evaluasi Regresi Pendamping Prediksi Skor Matematika Kontinu (Skenario Pre-Exam)}
+\label{tab:regression_companion}
+\begin{tabular}{lrrrrr}
+\toprule
+Model & R2 (Test) & RMSE (Test) & MAE (Test) & MAPE (\%) & CV R2 \\
+\midrule
+Ridge Regression & 0.176 & 14.16 & 11.27 & 20.47 & 0.2431 \\
+Gradient Boosting Regressor & 0.1123 & 14.7 & 11.54 & 20.98 & 0.1655 \\
+Random Forest Regressor & -0.0101 & 15.68 & 12.32 & 22.5 & 0.0331 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -31,6 +31,7 @@ class DatasetNarrative:
     target_rationale: str
     attribute_simplification_note: str
     leakage_note: str
+    source_url: str = ""
     references: list[str] = field(default_factory=list)
     search_links: dict[str, str] = field(default_factory=dict)
     is_custom_saved: bool = False
@@ -116,38 +117,52 @@ def get_dataset_narrative(
     cols_lower = {c.lower() for c in df.columns}
 
     # Base curated narratives for known educational benchmarks
-    if "studentsperformance" in name_lower or {"math score", "reading score", "writing score"}.issubset(cols_lower):
+    if "studentsperformance" in name_lower or "students performance" in name_lower or {"math score", "reading score", "writing score"}.issubset(cols_lower):
         base = DatasetNarrative(
             title=entry.name,
-            provenance_badge="ORIGINAL REAL-WORLD DATA (KAGGLE)",
-            is_original_real_data="Original (Data Riil Publik — StudentsPerformance.csv, 1.000 siswa, 8 atribut)",
+            provenance_badge="KAGGLE PUBLIC BENCHMARK (GENERATED DATA)",
+            is_original_real_data=(
+                "File CSV Asli Kaggle (72.04 kB, 1.000 baris x 8 kolom, 100% valid & 0% missing) — diunggah oleh "
+                "Jakki Seshapanpu (spscientist) dan bersumber dari generator data akademik Royce Kimmons "
+                "(roycekimmons.com/tools/generated_data/exams) sebagai dataset benchmark terstruktur Educational Data Mining."
+            ),
             domain_story=(
                 "Dataset **Students Performance in Exams** memotret performa akademik 1.000 siswa sekolah menengah pada tiga mata uji "
-                "utama (**Math**, **Reading**, dan **Writing**) beserta profil latar belakang demografis dan kesiapan belajar: "
-                "`gender`, `race/ethnicity`, `parental level of education`, jenis makan siang (`lunch` sebagai indikator kondisi sosial-ekonomi), "
-                "serta keikutsertaan `test preparation course`."
+                "utama (**Math**, **Reading**, dan **Writing**) beserta 5 faktor latar belakang demografis dan kesiapan belajar: "
+                "`gender` (female 51,8%, male 48,2%), `race/ethnicity` (group A–E), `parental level of education` (6 jenjang), "
+                "jenis makan siang (`lunch`: standard 64,5% vs free/reduced 35,5% sebagai proksi kondisi sosial-ekonomi), "
+                "serta keikutsertaan `test preparation course` (completed 35,8% vs none 64,2%)."
             ),
             problem_statement=(
                 "Institusi pendidikan perlu memahami apakah faktor non-akademik (latar belakang keluarga, dukungan ekonomi melalui program makan siang, "
-                "dan kursus persiapan) berkorelasi dengan pencapaian nilai ujian siswa, serta apakah siswa berisiko gagal dapat dideteksi sebelum ujian berlangsung."
+                "dan kursus persiapan) berkorelasi nyata dengan pencapaian nilai ujian siswa, serta apakah siswa berisiko gagal dapat dideteksi sebelum ujian berlangsung."
             ),
             target_rationale=(
-                "Kandidat target utama adalah `math score` (atau `reading`/`writing score`) yang dikonversi menjadi **klasifikasi biner** "
-                "(mis. `>= 60` = Lulus / Positif, `< 60` = Perlu Pendampingan / Negatif). Pendekatan biner memudahkan interpretasi risiko "
+                "Kandidat target utama adalah `math score` yang dikonversi menjadi **klasifikasi biner** "
+                "(`>= 60` = Lulus / Positif [67,7%], `< 60` = Perlu Pendampingan / Negatif [32,3%]). Pendekatan biner memudahkan interpretasi risiko "
                 "dan mencegah skor artifisial pada skenario multi-class."
             ),
             attribute_simplification_note=(
-                "Dataset hanya memiliki 8 atribut inti yang ringkas dan seluruh fitur demografis relevan dipertahankan melalui *One-Hot Encoding*, "
-                "sementara skor ujian pendamping dapat diseleksi keluar untuk skenario prediksi *pre-exam*."
+                "Dataset hanya memiliki 8 atribut inti yang ringkas dan seluruh 5 fitur non-ujian dipertahankan melalui *One-Hot Encoding*, "
+                "sementara skor ujian pendamping (`reading score` dan `writing score`) diseleksi keluar pada skenario prediksi dini (*pre-exam*)."
             ),
             leakage_note=(
-                "`reading score` dan `writing score` memiliki korelasi tinggi (~0.80+) terhadap `math score` karena sama-sama merupakan hasil ujian di periode yang sama. "
-                "Untuk mencegah **data leakage** (akurasi >80–90% yang tidak realistis saat prediksi dini), kedua skor ujian pendamping tersebut sebaiknya di-drop pada skenario *pre-exam*."
+                "`reading score` dan `writing score` memiliki korelasi tinggi terhadap kelulusan `math score` (`|r| = 0.64 & 0.63`, Mann-Whitney `r_rb = 0.80 & 0.78`) karena sama-sama merupakan hasil ujian pada periode yang sama. "
+                "Jika ikut dilatih, akurasi melonjak >90% akibat **data leakage**, sehingga keduanya wajib di-drop pada skenario *pre-exam*."
             ),
+            source_url="https://www.kaggle.com/datasets/spscientist/students-performance-in-exams",
             references=[
-                "Seshapanpu, J. (2018). Students Performance in Exams [Dataset]. Kaggle.",
-                "Amrieh, E.A., Hamtini, T., & Aljarah, I. (2016). Mining Educational Data to Predict Student's Academic Performance Using Ensemble Methods. IJDTA, 9(8), 119-136.",
-                "Romero, C., & Ventura, S. (2020). Educational Data Mining and Learning Analytics: An Updated Survey. WIREs DMKD, 10(3), e1355.",
+                "C. Romero and S. Ventura, 'Educational data mining and learning analytics: An updated survey,' WIREs Data Mining and Knowledge Discovery, vol. 10, no. 3, p. e1355, 2020, doi: 10.1002/widm.1355.",
+                "P. Cortez and A. M. G. Silva, 'Using data mining to predict secondary school student performance,' in Proc. 5th FUBUTEC, Porto, Portugal, 2008, pp. 5-12.",
+                "E. A. Amrieh, T. Hamtini, and I. Aljarah, 'Mining educational data to predict student's academic performance using ensemble methods,' Int. J. Database Theory and Application, vol. 9, no. 8, pp. 119-136, 2016, doi: 10.14257/ijdta.2016.9.8.13.",
+                "M. Yagci, 'Educational data mining: prediction of students' academic performance using machine learning algorithms,' Smart Learning Environments, vol. 9, no. 11, 2022, doi: 10.1186/s40561-022-00192-z.",
+                "E. Fernandes et al., 'Educational data mining: Predictive analysis of academic performance of public school students in the capital of Brazil,' J. Business Research, vol. 94, pp. 335-343, 2019, doi: 10.1016/j.jbusres.2018.02.012.",
+                "R. Asif, A. Merceron, S. A. Ali, and N. G. Haider, 'Analyzing undergraduate students' performance using educational data mining,' Computers & Education, vol. 113, pp. 177-194, 2017, doi: 10.1016/j.compedu.2017.05.007.",
+                "A. M. Shahiri, W. Husain, and N. A. Rashid, 'A review on predicting student's performance using data mining techniques,' Procedia Computer Science, vol. 72, pp. 414-422, 2015, doi: 10.1016/j.procs.2015.12.157.",
+                "S. Kaufman, S. Rosset, C. Perlich, and O. Stitelman, 'Leakage in data mining: Formulation, detection, and avoidance,' ACM TKDD, vol. 6, no. 4, art. 15, 2012, doi: 10.1145/2382577.2382579.",
+                "L. Breiman, 'Random forests,' Machine Learning, vol. 45, no. 1, pp. 5-32, 2001.",
+                "F. Pedregosa et al., 'Scikit-learn: Machine learning in Python,' J. Machine Learning Research, vol. 12, pp. 2825-2830, 2011.",
+                "J. Seshapanpu (spscientist), 'Students Performance in Exams,' Kaggle Dataset (berbasis data generator R. Kimmons), https://www.kaggle.com/datasets/spscientist/students-performance-in-exams.",
             ],
             search_links=_build_scholar_links("Students Performance in Exams data mining classification Kaggle"),
         )
@@ -265,8 +280,9 @@ def get_dataset_narrative(
                 f"Sistem otomatis mendeteksi {len(profile.id_cols)} kolom ID/unik dan {len(profile.constant_cols)} kolom konstan. "
                 "Setiap fitur dengan korelasi ekstrem (|r| >= 0.85) atau akurasi model >80% akan diberi peringatan *data leakage* untuk ditinjau ulang."
             ),
+            source_url=entry.source_url,
             references=[
-                f"Sumber dataset: {entry.source}.",
+                f"Sumber dataset: {entry.source}" + (f" ({entry.source_url})" if entry.source_url else "."),
                 "Gunakan tautan pencarian literatur di bawah untuk menautkan studi terdahulu dari Google Scholar, Nature, atau Mendeley Data.",
             ],
             search_links=_build_scholar_links(f"{entry.name} data mining machine learning dataset"),
@@ -286,11 +302,14 @@ def get_dataset_narrative(
             target_rationale=saved.get("target_rationale", base.target_rationale),
             attribute_simplification_note=saved.get("attribute_simplification_note", base.attribute_simplification_note),
             leakage_note=saved.get("leakage_note", base.leakage_note),
+            source_url=saved.get("source_url", base.source_url or entry.source_url),
             references=refs,
             search_links=base.search_links,
             is_custom_saved=True,
         )
 
+    if not base.source_url and entry.source_url:
+        base.source_url = entry.source_url
     return base
 
 
@@ -300,6 +319,13 @@ def render_narrative_watermark_card(narrative: DatasetNarrative, entry: DatasetE
     safe_badge = html.escape(narrative.provenance_badge)
     safe_orig = html.escape(narrative.is_original_real_data)
     safe_wm = html.escape(entry.name.upper())
+    src_url = narrative.source_url or entry.source_url
+    url_html = (
+        f'<p class="wm-meta" style="margin-top:0.35rem;"><strong>Tautan Sumber Dataset:</strong> '
+        f'<a href="{html.escape(src_url)}" target="_blank">{html.escape(src_url)}</a></p>'
+        if src_url
+        else ""
+    )
 
     st.markdown(
         f"""
@@ -313,6 +339,7 @@ def render_narrative_watermark_card(narrative: DatasetNarrative, entry: DatasetE
                 </div>
                 <h2 class="wm-title">{safe_title}</h2>
                 <p class="wm-meta"><strong>Status Keaslian &amp; Sumber:</strong> {safe_orig}</p>
+                {url_html}
             </div>
         </div>
         """,

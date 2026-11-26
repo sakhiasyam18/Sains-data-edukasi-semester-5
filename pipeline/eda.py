@@ -224,13 +224,43 @@ def render_eda_tab(
     """Render the complete Exploratory Data Analysis & Statistical Testing tab."""
     st.markdown('<div class="section-header">Exploratory Data Analysis (EDA) &amp; Uji Statistik</div>', unsafe_allow_html=True)
 
+    # Interactive segment filter for live dashboard exploration
+    df_eda = df
+    filterable_cats = [c for c in profile.categorical_cols if 2 <= df[c].nunique(dropna=True) <= 15]
+    if filterable_cats:
+        with st.expander("Filter Segmen Data Interaktif (Opsional untuk Eksplorasi Dashboard)", expanded=False):
+            f_col1, f_col2 = st.columns([1, 2])
+            with f_col1:
+                flt_col = st.selectbox(
+                    "Filter berdasarkan kategori:",
+                    ["(Tampilkan Semua Data)"] + filterable_cats,
+                    key=f"eda_flt_col_{dataset_key}",
+                )
+            with f_col2:
+                if flt_col != "(Tampilkan Semua Data)":
+                    opts = sorted(df[flt_col].dropna().astype(str).unique().tolist())
+                    picked_vals = st.multiselect(
+                        f"Nilai `{flt_col}` yang ditampilkan:",
+                        options=opts,
+                        default=opts,
+                        key=f"eda_flt_vals_{dataset_key}_{flt_col}",
+                    )
+                    if picked_vals:
+                        df_eda = df[df[flt_col].astype(str).isin(picked_vals)].copy()
+                    else:
+                        st.warning("Tidak ada kategori dipilih; menampilkan semua data.")
+
+    if len(df_eda) != len(df):
+        st.caption(f"Menampilkan irisan segmen aktif: **{len(df_eda):,}** dari **{len(df):,}** baris total.")
+
+    df = df_eda
     # Top KPI strip
     k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric("Total Baris", f"{profile.n_rows:,}")
-    k2.metric("Total Kolom", f"{profile.n_cols}")
+    k1.metric("Total Baris", f"{len(df):,}")
+    k2.metric("Total Kolom", f"{df.shape[1]}")
     k3.metric("Numerik / Kategorikal", f"{len(profile.numeric_cols)} / {len(profile.categorical_cols)}")
-    k4.metric("Missing Cells", f"{profile.missing_cells:,}", delta=f"{profile.missing_pct}%", delta_color="off")
-    k5.metric("Baris Duplikat", f"{profile.duplicate_rows:,}")
+    k4.metric("Missing Cells", f"{int(df.isna().sum().sum()):,}", delta=f"{round(df.isna().sum().sum() / max(df.size, 1) * 100, 2)}%", delta_color="off")
+    k5.metric("Baris Duplikat", f"{int(df.duplicated().sum()):,}")
 
     sub_preview, sub_stats, sub_viz, sub_tests = st.tabs(
         [

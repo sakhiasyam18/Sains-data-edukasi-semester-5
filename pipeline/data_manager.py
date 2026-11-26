@@ -17,8 +17,11 @@ import pandas as pd
 import streamlit as st
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATASETS_DIR = BASE_DIR / "datasets"
-CATALOG_PATH = DATASETS_DIR / "catalog.json"
+DATA_DIR = BASE_DIR / "data"
+DATA_RAW_DIR = DATA_DIR / "raw"
+DATA_CUSTOM_DIR = DATA_DIR / "custom"
+DATASETS_DIR = DATA_CUSTOM_DIR
+CATALOG_PATH = DATA_CUSTOM_DIR / "catalog.json"
 
 SUPPORTED_EXTENSIONS = {".csv", ".tsv", ".xlsx", ".xls", ".parquet", ".json"}
 ID_NAME_PATTERN = re.compile(
@@ -52,13 +55,15 @@ class DatasetEntry:
 
     dataset_id: str
     name: str
-    kind: str  # "file" | "saved" | "builtin"
+    kind: str  # "raw" | "saved" | "file" | "builtin"
     source: str
     description: str
     path: Path | None = None
     default_target: str | None = None
     created_at: str | None = None
     file_hash: str | None = None
+    source_url: str = ""
+    editable_hint: str = ""
 
 
 @dataclass
@@ -329,20 +334,64 @@ def generate_student_stress_dataset(n: int = 500) -> pd.DataFrame:
 
 
 def discover_datasets() -> list[DatasetEntry]:
-    """Discover all datasets across datasets/, workspace root, and built-in benchmarks."""
+    """Discover datasets across data/raw/, data/custom/, root, and built-in benchmarks."""
     catalog = load_catalog()
     entries: list[DatasetEntry] = []
     seen_hashes: set[str] = set()
+    ext_priority = {".csv": 0, ".xlsx": 1, ".parquet": 2, ".tsv": 3, ".json": 4, ".xls": 5}
+    ignored_names = {"catalog.json", "narratives.json", "package.json", "package-lock.json", "tsconfig.json"}
 
-    # 1. Saved datasets in datasets/ (priority so saved metadata shows cleanly)
-    if DATASETS_DIR.exists():
+    # 1. Core canonical datasets in data/raw/ (Read-only / primary datasets for paper reproducibility)
+    if DATA_RAW_DIR.exists():
+        raw_files = sorted(
+            [
+                p
+                for p in DATA_RAW_DIR.iterdir()
+                if p.is_file()
+                and p.suffix.lower() in SUPPORTED_EXTENSIONS
+                and p.name.lower() not in ignored_names
+                and not p.name.startswith(".")
+            ],
+            key=lambda p: (ext_priority.get(p.suffix.lower(), 99), p.name.lower()),
+        )
+        for path in raw_files:
+            fhash = _file_sha256(path)
+            if fhash in seen_hashes:
+                continue
+            seen_hashes.add(fhash)
+            is_students = path.stem.lower() == "studentsperformance"
+            entries.append(
+                DatasetEntry(
+                    dataset_id=f"raw::{path.name}",
+                    name="Students Performance in Exams (Kaggle)" if is_students else path.stem,
+                    kind="raw",
+                    source="Kaggle (spscientist / R. Kimmons)" if is_students else f"data/raw ({path.name})",
+                    description=(
+                        "Dataset utama Kaggle (72.04 kB, 1.000 baris x 8 kolom, 100% valid & 0% missing)."
+                        if is_students
+                        else f"Dataset utama tetap di data/raw/{path.name}"
+                    ),
+                    path=path,
+                    default_target="math score" if is_students else None,
+                    file_hash=fhash,
+                    source_url=(
+                        "https://www.kaggle.com/datasets/spscientist/students-performance-in-exams"
+                        if is_students
+                        else ""
+                    ),
+                    editable_hint="Tetap (Dataset Utama / Read-Only)",
+                )
+            )
+
+    # 2. Custom / uploaded / merged datasets in data/custom/
+    if DATA_CUSTOM_DIR.exists():
         saved_files = sorted(
             [
                 p
-                for p in DATASETS_DIR.iterdir()
+                for p in DATA_CUSTOM_DIR.iterdir()
                 if p.is_file()
                 and p.suffix.lower() in SUPPORTED_EXTENSIONS
-                and p.name.lower() != "catalog.json"
+                and p.name.lower() not in ignored_names
                 and not p.name.startswith(".")
             ],
             key=lambda p: p.name.lower(),
@@ -358,25 +407,25 @@ def discover_datasets() -> list[DatasetEntry]:
                     dataset_id=f"saved::{path.name}",
                     name=meta.get("name", path.stem.replace("_", " ").title()),
                     kind="saved",
-                    source=meta.get("source", "Koleksi Tersimpan"),
-                    description=meta.get("description", f"Dataset tersimpan ({path.name})"),
+                    source=meta.get("source", "Koleksi Custom (data/custom)"),
+                    description=meta.get("description", f"Dataset tambahan tersimpan ({path.name})"),
                     path=path,
                     default_target=meta.get("default_target"),
                     created_at=meta.get("created_at"),
                     file_hash=fhash,
+                    source_url=meta.get("source_url", ""),
+                    editable_hint="Dinamis (Boleh Ditambah / Edit / Hapus)",
                 )
             )
 
-    # 2. Local data files in workspace root (sorted so .csv comes before disguised .xls duplicate)
-    ext_priority = {".csv": 0, ".xlsx": 1, ".parquet": 2, ".tsv": 3, ".json": 4, ".xls": 5}
-    ignored_root_names = {"catalog.json", "package.json", "package-lock.json", "tsconfig.json"}
+    # 3. Any extra data files dropped directly in workspace root
     root_files = sorted(
         [
             p
             for p in BASE_DIR.iterdir()
             if p.is_file()
             and p.suffix.lower() in SUPPORTED_EXTENSIONS
-            and p.name.lower() not in ignored_root_names
+            and p.name.lower() not in ignored_names
             and not p.name.startswith(".")
         ],
         key=lambda p: (ext_priority.get(p.suffix.lower(), 99), p.name.lower()),
@@ -390,7 +439,7 @@ def discover_datasets() -> list[DatasetEntry]:
         entries.append(
             DatasetEntry(
                 dataset_id=f"file::{path.name}",
-                name="Students Performance (Kaggle)" if is_students else path.stem,
+                name="Students Performance in Exams (Kaggle)" if is_students else path.stem,
                 kind="file",
                 source="Kaggle (Local File)" if is_students else f"Workspace ({path.name})",
                 description=(
@@ -401,10 +450,16 @@ def discover_datasets() -> list[DatasetEntry]:
                 path=path,
                 default_target="math score" if is_students else None,
                 file_hash=fhash,
+                source_url=(
+                    "https://www.kaggle.com/datasets/spscientist/students-performance-in-exams"
+                    if is_students
+                    else ""
+                ),
+                editable_hint="File Lokal (Sebaiknya pindah ke data/custom)",
             )
         )
 
-    # 3. Built-in simulated benchmarks (always available)
+    # 4. Built-in simulated benchmarks (always available)
     entries.extend(
         [
             DatasetEntry(
@@ -414,6 +469,8 @@ def discover_datasets() -> list[DatasetEntry]:
                 source="UCI ML Repository (Simulated)",
                 description="Simulasi 395 siswa dengan faktor demografis, kebiasaan belajar, konsumsi alkohol, dan nilai G1-G3 (Cortez & Silva, 2008).",
                 default_target="G3",
+                source_url="https://archive.ics.uci.edu/dataset/320/student+performance",
+                editable_hint="Built-in Benchmark (Simulasi)",
             ),
             DatasetEntry(
                 dataset_id="builtin::stress",
@@ -422,6 +479,8 @@ def discover_datasets() -> list[DatasetEntry]:
                 source="Kaggle (Simulated)",
                 description="Simulasi 500 siswa dengan 20 faktor psikologis, akademik, lingkungan, serta kategori stress_level.",
                 default_target="stress_level",
+                source_url="https://www.kaggle.com/datasets",
+                editable_hint="Built-in Benchmark (Simulasi)",
             ),
         ]
     )
@@ -446,8 +505,9 @@ def save_dataset_to_collection(
     source: str = "User Upload",
     description: str = "",
     default_target: str | None = None,
+    source_url: str = "",
 ) -> DatasetEntry:
-    """Save an uploaded or merged DataFrame to datasets/ so it persists for future runs."""
+    """Save an uploaded or merged DataFrame to data/custom/ so it persists for future runs."""
     ensure_datasets_dir()
     slug = _slugify(display_name)
     filename = f"{slug}.csv"
@@ -473,6 +533,7 @@ def save_dataset_to_collection(
         "source": source.strip() or "User Upload",
         "description": description.strip() or f"Dataset diunggah pada {datetime.now().strftime('%Y-%m-%d %H:%M')}",
         "default_target": default_target,
+        "source_url": source_url.strip(),
         "created_at": datetime.now().isoformat(timespec="seconds"),
     }
     save_catalog(catalog)
@@ -487,6 +548,8 @@ def save_dataset_to_collection(
         default_target=default_target,
         created_at=catalog[filename]["created_at"],
         file_hash=_file_sha256(target_path),
+        source_url=catalog[filename]["source_url"],
+        editable_hint="Dinamis (Boleh Ditambah / Edit / Hapus)",
     )
 
 
